@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shape Dice — 6-Sided Roller</title>
+<meta name="description" content="A 6-sided dice roller with shape faces — Triangle, Square, Rectangle, Circle, Pentagon, Trapezoid. Self-contained, shareable, deployable anywhere.">
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #f0883e;
+    --border: #2a3340;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(1200px 800px at 50% -10%, #1c2530 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+    text-align: center;
+  }
+  h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: -0.02em; margin-bottom: 6px; }
+  .sub { color: var(--muted); margin-bottom: 32px; font-size: 0.95rem; }
+  .stage {
+    width: min(78vw, 300px);
+    aspect-ratio: 1;
+    background: linear-gradient(160deg, #1f2733, #141a22);
+    border: 1px solid var(--border);
+    border-radius: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+    position: relative;
+    overflow: hidden;
+  }
+  .dice {
+    width: 58%;
+    height: 58%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.5s cubic-bezier(.2,.9,.3,1.2);
+  }
+  .dice svg { width: 100%; height: 100%; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.45)); }
+  .dice.rolling { animation: tumble 0.55s linear infinite; }
+  @keyframes tumble {
+    0%   { transform: rotate(0deg) scale(0.92); }
+    25%  { transform: rotate(95deg) scale(1.04); }
+    50%  { transform: rotate(190deg) scale(0.9); }
+    75%  { transform: rotate(280deg) scale(1.05); }
+    100% { transform: rotate(360deg) scale(0.92); }
+  }
+  .result {
+    margin: 26px 0 18px;
+    min-height: 1.6em;
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .result .name { color: var(--accent); }
+  button.roll {
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #1a1206;
+    background: linear-gradient(180deg, #ffb35c, #f0883e);
+    border: none;
+    border-radius: 14px;
+    padding: 16px 44px;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(240,136,62,0.35), inset 0 1px 0 rgba(255,255,255,0.35);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  button.roll:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(240,136,62,0.45), inset 0 1px 0 rgba(255,255,255,0.35); }
+  button.roll:active { transform: translateY(1px); }
+  button.roll:disabled { opacity: 0.55; cursor: wait; transform: none; }
+  .faces {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    margin-top: 28px; max-width: 460px;
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    border: 1px solid var(--border); border-radius: 999px;
+    padding: 5px 12px; font-size: 0.8rem; color: var(--muted);
+    background: var(--card);
+  }
+  .chip svg { width: 15px; height: 15px; }
+  .hint { color: var(--muted); font-size: 0.78rem; margin-top: 22px; }
+  .hint a { color: var(--muted); }
+</style>
+</head>
+<body>
+  <h1>Shape Dice</h1>
+  <p class="sub">6 sides · Triangle · Square · Rectangle · Circle · Pentagon · Trapezoid</p>
+
+  <div class="stage">
+    <div class="dice" id="dice" aria-live="polite" aria-label="Dice result"></div>
+  </div>
+
+  <div class="result" id="result">Tap the button to roll</div>
+
+  <button class="roll" id="rollBtn">Roll</button>
+
+  <div class="faces" id="faces"></div>
+
+  <p class="hint">Self-contained single file — download it, open it, or drop it on any static host to get a shareable link.</p>
+
+<script>
+(function () {
+  // ---------- Faces ----------
+  const faces = [
+    { id: 'triangle',  name: 'Triangle',  color: '#ff9f43',  path: 'M50 14 L90 82 L10 82 Z' },
+    { id: 'square',    name: 'Square',    color: '#5eead4',  path: 'M20 20 H80 V80 H20 Z' },
+    { id: 'rectangle', name: 'Rectangle', color: '#a78bfa', path: 'M14 32 H86 V68 H14 Z' },
+    { id: 'circle',    name: 'Circle',    color: '#facc15', path: null, circle: { cx: 50, cy: 50, r: 36 } },
+    { id: 'pentagon',  name: 'Pentagon',  color: '#f472b6', path: 'M50 12 L85.5 38.4 L72.1 80.5 L27.9 80.5 L14.5 38.4 Z' },
+    { id: 'trapezoid', name: 'Trapezoid', color: '#34d399', path: 'M28 30 H72 L86 74 H14 Z' },
+  ];
+
+  const dice = document.getElementById('dice');
+  const result = document.getElementById('result');
+  const btn = document.getElementById('rollBtn');
+  const facesRow = document.getElementById('faces');
+
+  function faceSVG(face, size) {
+    const fill = face.color || '#f0883e';
+    const stroke = '#0d1117';
+    const sw = 3;
+    if (face.circle) {
+      return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="' + face.circle.cx + '" cy="' + face.circle.cy + '" r="' + face.circle.r + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '" stroke-linejoin="round"/></svg>';
+    }
+    return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="' + face.path + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '" stroke-linejoin="round"/></svg>';
+  }
+
+  dice.innerHTML = faceSVG(faces[0]);
+
+  // Build the face legend chips
+  faces.forEach(function (f) {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.innerHTML = faceSVG(f) + '<span>' + f.name + '</span>';
+    facesRow.appendChild(chip);
+  });
+
+  // ---------- Sound (Web Audio, no external assets) ----------
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function rattle(ctx, startTime, dur) {
+    // A burst of short filtered noise ticks = dice tumbling
+    const ticks = Math.floor(dur / 0.045);
+    for (let i = 0; i < ticks; i++) {
+      const t = startTime + i * 0.045 + Math.random() * 0.02;
+      const len = 0.03;
+      const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let j = 0; j < data.length; j++) data[j] = (Math.random() * 2 - 1) * (1 - j / data.length);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 900 + Math.random() * 2200;
+      filter.Q.value = 1.2;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.22 + Math.random() * 0.18, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + len);
+      src.connect(filter).connect(gain).connect(ctx.destination);
+      src.start(t);
+      src.stop(t + len);
+    }
+  }
+
+  function thud(ctx, t) {
+    // Low-frequency body-landing sound
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(180, t);
+    osc.frequency.exponentialRampToValueAtTime(55, t + 0.18);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.5, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.3);
+  }
+
+  // ---------- Rolling ----------
+  let rolling = false;
+
+  btn.addEventListener('click', function () {
+    if (rolling) return;
+    rolling = true;
+    btn.disabled = true;
+    dice.classList.add('rolling');
+    result.textContent = 'Rolling…';
+
+    const ctx = ensureAudio();
+    const now = ctx.currentTime;
+    const rollDuration = 1400 + Math.random() * 700; // ms
+    rattle(ctx, now, rollDuration / 1000);
+
+    // Cycle random faces visually during the roll
+    const cycle = setInterval(function () {
+      dice.innerHTML = faceSVG(faces[Math.floor(Math.random() * faces.length)]);
+    }, 130);
+
+    setTimeout(function () {
+      clearInterval(cycle);
+      const face = faces[Math.floor(Math.random() * faces.length)];
+      dice.classList.remove('rolling');
+      dice.innerHTML = faceSVG(face);
+      dice.style.transform = 'scale(1.12) rotate(0deg)';
+      setTimeout(function () { dice.style.transform = ''; }, 220);
+      thud(ctx, ctx.currentTime);
+      result.innerHTML = 'You rolled: <span class="name" style="color:' + face.color + '">' + face.name + '</span>';
+      rolling = false;
+      btn.disabled = false;
+    }, rollDuration);
+  });
+
+  // Keyboard: space/enter rolls
+  document.addEventListener('keydown', function (e) {
+    if ((e.code === 'Space' || e.code === 'Enter') && !rolling && document.activeElement !== btn) {
+      e.preventDefault();
+      btn.click();
+    }
+  });
+})();
+</script>
+</body>
+</html>
